@@ -1,0 +1,884 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Agenda de Treinos</title>
+<meta name="claude:search" content="A calendar and scheduling app: keep a list of clients, book weekly training sessions in week and month views, and send each client their schedule by WhatsApp, SMS or email with a ready-made message. Light, mobile-first, works on phone and tablet. Also called a training diary or appointment planner.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Treinos">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0f766e">
+<style>
+:root{--bg:#f4f6f5;--card:#fff;--ink:#14201f;--mute:#6b7a78;--line:#e1e7e5;--pri:#0f766e;--pri-d:#0b5a54;--pri-l:#d9f0ed;--warn:#b45309;--danger:#b91c1c;--r:14px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif}
+body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+#app{max-width:720px;margin:0 auto;padding:calc(12px + env(safe-area-inset-top)) 14px 14px}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+h1{font-size:22px;margin:4px 0 12px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.seg{display:flex;background:#e3e9e7;border-radius:10px;padding:3px}
+.seg button{padding:6px 14px;border-radius:8px;font-weight:600;color:var(--mute)}
+.seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 2px #0002}
+.nav{display:flex;align-items:center;justify-content:space-between;margin:6px 0 12px}
+.nav .lbl{font-weight:700;font-size:17px;text-align:center;flex:1}
+.nav button{width:42px;height:42px;border-radius:12px;background:var(--card);border:1px solid var(--line);font-size:20px}
+.nav .tdy{width:auto;height:auto;border:0;background:none;border-radius:8px;font-size:14px;color:var(--pri);font-weight:600;margin-left:4px;padding:4px 6px}
+.day{background:var(--card);border:1px solid var(--line);border-radius:var(--r);margin-bottom:10px;overflow:hidden}
+.day.today{border-color:var(--pri);box-shadow:0 0 0 1px var(--pri)}
+.day>header{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;background:#f0f4f3;font-weight:700}
+.day>header span::first-letter{text-transform:uppercase}
+.day.today>header{background:var(--pri-l);color:var(--pri-d)}
+.day>header button{width:32px;height:32px;border-radius:50%;background:var(--pri);color:#fff;font-size:20px;line-height:1}
+.empty{padding:10px 12px;color:var(--mute);font-size:14px}
+.sess{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:11px 12px;border-top:1px solid var(--line)}
+.sess:first-of-type{border-top:0}
+.sess b{font-variant-numeric:tabular-nums;min-width:50px;color:var(--pri-d)}
+.sess span{flex:1;font-weight:600}
+.sess small{color:var(--mute)}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:12px}
+.grid .h{text-align:center;font-size:12px;color:var(--mute);font-weight:700;text-transform:uppercase;padding:2px 0}
+.cell{aspect-ratio:1/1.05;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:4px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;font-weight:600}
+.cell.out{opacity:.4}
+.cell.today{border-color:var(--pri)}
+.cell.sel{background:var(--pri);color:#fff;border-color:var(--pri)}
+.cell .n{background:var(--pri-l);color:var(--pri-d);border-radius:9px;font-size:11px;min-width:20px;text-align:center;padding:1px 5px}
+.cell.sel .n{background:#fff;color:var(--pri-d)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px;margin-bottom:10px}
+.cli{display:flex;align-items:center;gap:10px}
+.cli .info{flex:1;min-width:0}
+.cli .info b{display:block}
+.cli .info small{color:var(--mute);display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:10px 14px;border-radius:12px;font-weight:700;background:var(--pri);color:#fff}
+.btn.sec{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.btn.ghost{background:none;color:var(--pri);padding:10px 8px}
+.btn.danger{background:#fff;color:var(--danger);border:1px solid #f0c9c9}
+.btn.sm{padding:8px 12px;font-size:14px}
+.btn[disabled],.btn.disabled{opacity:.45;pointer-events:none}
+a.btn{text-decoration:none}
+.ws{display:none}
+@media(min-width:820px){#app{max-width:1040px}.week{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;align-items:start}.week .day{margin:0}.week .sess{flex-direction:column;align-items:flex-start;gap:0;padding:9px 10px}.week .sess small{display:none}.week .day>header{padding:8px 10px;font-size:14px}.wl{display:none}.ws{display:inline}}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.row>*{flex:1}
+.tabbar{position:fixed;left:0;right:0;bottom:0;display:flex;background:#fffffff2;backdrop-filter:blur(12px);border-top:1px solid var(--line);padding:6px 10px calc(6px + env(safe-area-inset-bottom));z-index:5}
+.tabbar button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px;border-radius:10px;font-size:12px;font-weight:600;color:var(--mute)}
+.tabbar button.on{color:var(--pri)}
+.tabbar svg{width:24px;height:24px}
+.ov{position:fixed;inset:0;background:#0007;z-index:10;display:flex;align-items:flex-end;justify-content:center}
+.modal{background:var(--card);width:100%;max-width:560px;max-height:92vh;overflow:auto;border-radius:20px 20px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
+@media(min-width:600px){.ov{align-items:center}.modal{border-radius:20px}}
+.modal h2{margin:0 0 12px;font-size:19px}
+label{display:block;font-size:13px;font-weight:700;color:var(--mute);margin:10px 0 4px}
+input,select,textarea{width:100%;font:inherit;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
+textarea{min-height:170px;resize:vertical;line-height:1.35}
+.chk{display:flex;align-items:center;gap:10px;margin:12px 0 4px;font-size:16px;font-weight:600;color:var(--ink)}
+.chk input{width:22px;height:22px}
+.radio{display:flex;gap:10px;align-items:center;font-weight:600;color:var(--ink);font-size:15px;margin:6px 0}
+.radio input{width:20px;height:20px}
+.note{font-size:13px;color:var(--mute);margin:6px 0}
+.note.warn{color:var(--warn);font-weight:600}
+.ok{color:var(--pri);font-weight:700;font-size:14px}
+.toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#14201f;color:#fff;padding:10px 16px;border-radius:12px;z-index:20;font-size:15px;max-width:90vw}
+.hero{text-align:center;padding:26px 10px;color:var(--mute)}
+.hero b{display:block;color:var(--ink);font-size:18px;margin-bottom:6px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<nav class="tabbar" id="tabbar"></nav>
+<div id="layer"></div>
+
+<script src="config.js"></script>
+<script>
+'use strict';
+/* ---------- dados ---------- */
+const KEY='agenda-treinos-v1';
+const DEFAULT_TEMPLATE='Olá {nome}! Estas são as nossas sessões de treino {periodo}:\n\n{sessoes}\n\nQualquer imprevisto, avisa-me. {treinador}';
+let db=load();
+function load(){
+  try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&Array.isArray(d.clients))return fix(d)}catch(e){}
+  return fix({});
+}
+function fix(d){
+  d.clients=d.clients||[];d.sessions=d.sessions||[];d.sent=d.sent||{};
+  d.settings=Object.assign({trainer:'',template:DEFAULT_TEMPLATE,channel:'whatsapp'},d.settings||{});
+  return d;
+}
+function save(){
+  try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}
+  pushCloud();
+}
+/* sincronização entre aparelhos (capacidade db do Claude); sem ela, fica só local */
+let cloud=null,last={},syncErr=false;
+const SBC=window.AGENDA_CONFIG||{},SB_KEY='agenda-sb-session';
+const inClaude=()=>!!(self.claude&&claude.use);
+const sbOn=()=>!!(SBC.supabaseUrl&&SBC.supabaseKey)&&!inClaude();
+let sbSess=null,sbSince='';
+const needLogin=()=>sbOn()&&!sbSess;
+const syncMsg=()=>{
+  if(!cloud)return sbOn()?'A ligar…':'Guardado só neste aparelho';
+  if(syncErr)return '⚠ Sem ligação: guardado neste aparelho, envia quando voltar';
+  return cloud.ready?'☁ Sincronizado entre os teus aparelhos':'☁ A ligar…';
+};
+function docsOf(d){
+  const m={};
+  d.clients.forEach(c=>m['c_'+c.id]={k:'c',v:c});
+  d.sessions.forEach(x=>m['s_'+x.id]={k:'s',v:x});
+  m.settings={k:'settings',v:d.settings};
+  m.sent={k:'sent',v:{keys:Object.keys(d.sent)}};
+  return m;
+}
+function markSynced(){const cur=docsOf(db);last={};for(const id in cur)last[id]=JSON.stringify(cur[id])}
+let pushing=false,again=false;
+async function pushCloud(){
+  if(!cloud||!cloud.ready)return;
+  if(pushing){again=true;return}
+  pushing=true;
+  try{
+    do{
+      again=false;
+      const cur=docsOf(db),ups=[],dels=[];
+      for(const id in cur){const j=JSON.stringify(cur[id]);if(last[id]!==j)ups.push([id,cur[id],j])}
+      for(const id in last)if(!(id in cur))dels.push(id);
+      if(!ups.length&&!dels.length)break;
+      try{
+        await cloud.push(ups.map(x=>[x[0],x[1]]),dels);
+        ups.forEach(x=>last[x[0]]=x[2]);dels.forEach(id=>delete last[id]);
+        if(syncErr){syncErr=false;render()}
+      }catch(e){if(!syncErr){syncErr=true;render()}break}
+    }while(again);
+  }finally{pushing=false}
+}
+function fromDocs(snap){
+  const d={clients:[],sessions:[],sent:{},settings:null};
+  snap.docs.forEach(x=>{
+    const o=x.data()||{};
+    if(o.k==='c')d.clients.push(o.v);
+    else if(o.k==='s')d.sessions.push(o.v);
+    else if(o.k==='settings')d.settings=o.v;
+    else if(o.k==='sent')((o.v&&o.v.keys)||[]).forEach(k=>d.sent[k]=true);
+  });
+  return d;
+}
+/* --- backend 1: capacidade db do Claude (link do claude.ai) --- */
+async function initCloud(){
+  try{
+    if(!inClaude())return;
+    const [dbc,user]=await Promise.all([claude.use('db'),claude.use('user')]);
+    if(!dbc||!user||!user.id)return;
+    const id=await user.id();
+    const col=dbc.collection('data/users/'+id);
+    cloud={col,ready:false,kind:'claude',push:async(ups,dels)=>{for(const [i,o] of ups)await col.doc(i).set(o);for(const i of dels)await col.doc(i).delete()}};
+    col.onSnapshot(snap=>{
+      const cached=snap.metadata&&snap.metadata.fromCache;
+      if(!cloud.ready){
+        if(cached)return;
+        if(snap.docs.length){db=fix(fromDocs(snap));markSynced();cloud.ready=true;try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}}
+        else{cloud.ready=true;last={};pushCloud()} /* nuvem vazia: sobe o que já havia neste aparelho */
+      }else{
+        db=fix(fromDocs(snap));markSynced();
+      }
+      render();
+    },()=>{});
+  }catch(e){}
+}
+/* --- backend 2: Supabase (versão instalada no ecrã inicial) --- */
+async function sbFetch(path,opts,auth){
+  const h=Object.assign({apikey:SBC.supabaseKey,'content-type':'application/json'},(opts&&opts.headers)||{});
+  h.authorization='Bearer '+(auth&&sbSess?sbSess.access_token:SBC.supabaseKey);
+  return fetch(SBC.supabaseUrl+path,Object.assign({},opts,{headers:h}));
+}
+function sbStore(){try{localStorage.setItem(SB_KEY,JSON.stringify(sbSess))}catch(e){}}
+const sbMsg=m=>({'Invalid login credentials':'Email ou palavra-passe errados','User already registered':'Esse email já tem conta: carrega em Entrar','Email not confirmed':'Confirma primeiro o email (link que enviámos) e depois entra'}[m]||m);
+async function sbLogin(email,pw,signup){
+  const r=await sbFetch(signup?'/auth/v1/signup':'/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email,password:pw})},false);
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(sbMsg(j.error_description||j.msg||j.message||'Erro '+r.status));
+  if(!j.access_token)throw new Error('Confirma o email (enviámos um link) e depois carrega em Entrar');
+  sbSess={access_token:j.access_token,refresh_token:j.refresh_token,expires_at:Math.floor(Date.now()/1000)+(j.expires_in||3600),uid:j.user.id,email};
+  sbStore();
+}
+async function sbRefresh(){
+  const r=await sbFetch('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:JSON.stringify({refresh_token:sbSess.refresh_token})},false);
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok||!j.access_token){
+    if(r.status>=400&&r.status<500){sbSess=null;try{localStorage.removeItem(SB_KEY)}catch(e){}cloud=null;render()}
+    throw new Error('sessão');
+  }
+  sbSess.access_token=j.access_token;sbSess.refresh_token=j.refresh_token||sbSess.refresh_token;sbSess.expires_at=Math.floor(Date.now()/1000)+(j.expires_in||3600);sbStore();
+}
+async function sbReq(path,opts){
+  if(sbSess.expires_at-60<Date.now()/1000)await sbRefresh();
+  let r=await sbFetch(path,opts,true);
+  if(r.status===401){await sbRefresh();r=await sbFetch(path,opts,true)}
+  return r;
+}
+async function sbPush(ups,dels){
+  const rows=ups.map(([id,o])=>({user_id:sbSess.uid,id,kind:o.k,data:o,deleted:false}))
+    .concat(dels.map(id=>({user_id:sbSess.uid,id,kind:'x',data:{},deleted:true})));
+  const r=await sbReq('/rest/v1/docs?on_conflict=user_id,id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify(rows)});
+  if(!r.ok)throw new Error('push '+r.status);
+}
+function applyDoc(id,o){
+  const drop=(arr,key)=>arr.filter(x=>x.id!==key);
+  if(id.startsWith('c_')){const k=id.slice(2);db.clients=drop(db.clients,k);if(o&&o.v)db.clients.push(o.v)}
+  else if(id.startsWith('s_')){const k=id.slice(2);db.sessions=drop(db.sessions,k);if(o&&o.v)db.sessions.push(o.v)}
+  else if(id==='settings'){if(o&&o.v)db.settings=Object.assign({},db.settings,o.v)}
+  else if(id==='sent'){if(o&&o.v){db.sent={};(o.v.keys||[]).forEach(k=>db.sent[k]=true)}}
+}
+const isDirty=id=>{const c=docsOf(db)[id];return c?JSON.stringify(c)!==last[id]:(id in last)};
+async function sbPull(){
+  if(!sbSess||!cloud)return;
+  const first=!cloud.ready;
+  try{
+    const r=await sbReq('/rest/v1/docs?select=id,data,deleted,updated_at&order=updated_at.asc'+(sbSince?'&updated_at=gte.'+encodeURIComponent(sbSince):''));
+    if(!r.ok)throw new Error('pull '+r.status);
+    const rows=await r.json();
+    let changed=false;
+    rows.forEach(row=>{
+      if(!first&&isDirty(row.id))return;           /* alteração local ainda por enviar ganha */
+      const before=JSON.stringify(docsOf(db)[row.id]||null);
+      applyDoc(row.id,row.deleted?null:row.data);
+      const cur=docsOf(db)[row.id];
+      if(cur)last[row.id]=JSON.stringify(cur);else delete last[row.id];
+      if(JSON.stringify(cur||null)!==before)changed=true;
+    });
+    if(rows.length)sbSince=rows[rows.length-1].updated_at;
+    cloud.ready=true;
+    if(syncErr){syncErr=false;changed=true}
+    if(changed||first){db=fix(db);try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}render()}
+    await pushCloud();          /* envia o que só existe neste aparelho (1.ª ligação) ou ficou pendente */
+  }catch(e){
+    if(!syncErr){syncErr=true;render()}
+  }
+}
+function startSb(){
+  cloud={ready:false,kind:'supabase',push:sbPush};
+  sbPull();
+  if(!startSb.timer){
+    startSb.timer=setInterval(sbPull,20000);
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)sbPull()});
+    addEventListener('online',()=>sbPull());
+  }
+}
+function initSupabase(){
+  try{sbSess=JSON.parse(localStorage.getItem(SB_KEY)||'null')}catch(e){sbSess=null}
+  if(sbSess)startSb();
+}
+function viewLogin(){
+  return `<div class="top"><h1>Agenda de Treinos</h1></div><div class="card"><b>Entrar</b>
+  <div class="note">A tua agenda fica guardada na tua conta e aparece igual no iPad e no iPhone. Na primeira vez, escolhe «Criar conta».</div>
+  <label>Email</label><input id="lg-email" type="email" autocomplete="username" autocapitalize="off" inputmode="email">
+  <label>Palavra-passe (mínimo 6 caracteres)</label><input id="lg-pw" type="password" autocomplete="current-password">
+  <div class="note warn" id="lg-msg"></div>
+  <div class="row"><button class="btn" data-act="login">Entrar</button><button class="btn sec" data-act="signup">Criar conta</button></div></div>`;
+}
+async function doLogin(signup){
+  const email=$('#lg-email').value.trim(),pw=$('#lg-pw').value,msg=$('#lg-msg');
+  if(!email||pw.length<6){msg.textContent='Escreve o email e uma palavra-passe de pelo menos 6 caracteres';return}
+  msg.style.color='var(--mute)';msg.textContent='A entrar…';
+  try{await sbLogin(email,pw,signup);render();startSb()}
+  catch(e){msg.style.color='';msg.textContent=e.message||'Não consegui entrar'}
+}
+function logout(){
+  ask('Sair? Os dados saem deste aparelho e continuam guardados na tua conta.',()=>{
+    sbSess=null;cloud=null;last={};sbSince='';
+    try{localStorage.removeItem(SB_KEY);localStorage.removeItem(KEY)}catch(e){}
+    db=fix({});render();
+  });
+}
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+
+/* ---------- datas ---------- */
+const WD=['domingo','segunda-feira','terça-feira','quarta-feira','quinta-feira','sexta-feira','sábado'];
+const WDS=['dom','seg','ter','qua','qui','sex','sáb'];
+const MON=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+const MONL=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parse=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const addDays=(d,n)=>{const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()+n);return x};
+const today=()=>{const n=new Date();return new Date(n.getFullYear(),n.getMonth(),n.getDate())};
+const startOfWeek=d=>addDays(d,-((d.getDay()+6)%7));
+const dayDiff=(a,b)=>Math.round((a-b)/864e5);
+
+/* sessões (únicas ou semanais) -> ocorrências entre duas datas */
+function occurrences(from,to){
+  const f=ymd(from),t=ymd(to),out=[];
+  for(const s of db.sessions){
+    if(!s.repeat){if(s.date>=f&&s.date<=t)out.push({s,date:s.date});continue}
+    let d=parse(s.date);
+    if(s.date<f)d=addDays(d,Math.ceil(dayDiff(parse(f),d)/7)*7);
+    for(;ymd(d)<=t;d=addDays(d,7)){
+      const k=ymd(d);
+      if(s.until&&k>s.until)break;
+      if((s.skip||[]).includes(k))continue;
+      out.push({s,date:k});
+    }
+  }
+  return out.sort((a,b)=>a.date.localeCompare(b.date)||a.s.time.localeCompare(b.s.time));
+}
+const client=id=>db.clients.find(c=>c.id===id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=s=>document.querySelector(s);
+
+/* ---------- mensagens ---------- */
+function period(key){
+  const t=today(),ws=startOfWeek(t);
+  if(key==='esta')return{from:ws,to:addDays(ws,6),label:'desta semana'};
+  if(key==='7')return{from:t,to:addDays(t,6),label:'dos próximos 7 dias'};
+  if(key==='14')return{from:t,to:addDays(t,13),label:'dos próximos 14 dias'};
+  return{from:addDays(ws,7),to:addDays(ws,13),label:'da próxima semana'};
+}
+function buildMessage(c,p){
+  const occ=occurrences(p.from,p.to).filter(o=>o.s.clientId===c.id);
+  if(!occ.length)return null;
+  const lines=occ.map(o=>{const d=parse(o.date);return '• '+WD[d.getDay()]+', '+d.getDate()+' '+MON[d.getMonth()]+' às '+o.s.time}).join('\n');
+  const first=c.name.trim().split(/\s+/)[0];
+  const map={nome:first,periodo:p.label,sessoes:lines,treinador:db.settings.trainer||''};
+  return db.settings.template.replace(/\{(nome|periodo|sessoes|treinador)\}/g,(_,k)=>map[k]).trim();
+}
+function intl(p){
+  let n=String(p||'').trim();
+  const plus=n.startsWith('+');
+  n=n.replace(/\D/g,'');
+  if(plus)return n;
+  if(n.startsWith('00'))return n.slice(2);
+  if(n.length===9)return '351'+n;
+  return n;
+}
+function linkFor(channel,c,text){
+  const t=encodeURIComponent(text);
+  if(channel==='whatsapp')return c.phone?'https://wa.me/'+intl(c.phone)+'?text='+t:null;
+  if(channel==='sms')return c.phone?'sms:+'+intl(c.phone)+'?&body='+t:null;
+  if(channel==='email')return c.email?'mailto:'+encodeURIComponent(c.email)+'?subject='+encodeURIComponent('Horário dos treinos')+'&body='+t:null;
+  return null;
+}
+const CH={whatsapp:'WhatsApp',sms:'SMS',email:'Email'};
+const APP_URL=(self.claude&&claude.use)?'https://claude.ai/artifact/QVDsQnGNUKhyT6PRgCNyyR':location.href.split('#')[0].split('?')[0];
+const nodash=k=>k.replace(/-/g,'');
+function gcal(text,date,time,mins,weekly,until,details){
+  const [h,m]=time.split(':').map(Number),end=h*60+m+mins;
+  const endT=pad(Math.floor(end/60)%24)+pad(end%60)+'00',endD=end>=1440?ymd(addDays(parse(date),Math.floor(end/1440))):date;
+  let u='https://calendar.google.com/calendar/render?action=TEMPLATE&ctz=Europe%2FLisbon&text='+encodeURIComponent(text)+
+    '&dates='+nodash(date)+'T'+pad(h)+pad(m)+'00/'+nodash(endD)+'T'+endT;
+  if(weekly)u+='&recur='+encodeURIComponent('RRULE:FREQ=WEEKLY'+(until?';UNTIL='+nodash(until)+'T235959Z':''));
+  if(details)u+='&details='+encodeURIComponent(details);
+  return u;
+}
+function gcalSession(o){
+  const c=client(o.s.clientId);
+  return gcal('Treino – '+(c?c.name:''),o.date,o.s.time,o.s.dur,o.s.repeat,o.s.until);
+}
+function gcalSunday(){
+  const t=today(),d=ymd(addDays(t,(7-t.getDay())%7));
+  return gcal('Enviar horários dos treinos aos alunos',d,'18:00',15,true,'','Abre a Agenda de Treinos e carrega em «Enviar a todos»: '+APP_URL);
+}
+const sentKey=(c,p)=>c.id+'|'+ymd(p.from)+'|'+ymd(p.to);
+
+/* ---------- estado de UI ---------- */
+const ui={tab:'agenda',mode:'week',anchor:today(),sel:ymd(today()),edit:null};
+
+function render(){
+  if(needLogin()){$('#app').innerHTML=viewLogin();$('#tabbar').innerHTML='';return}
+  const v=ui.tab==='agenda'?(ui.mode==='week'?viewWeek():viewMonth()):viewClients();
+  $('#app').innerHTML=v;
+  $('#tabbar').innerHTML=
+    tabBtn('agenda','Agenda','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>')+
+    tabBtn('clients','Clientes','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5M16 5a3.5 3.5 0 0 1 0 7M18 14.6c2 .7 3.2 2.4 3.5 5.4"/></svg>');
+}
+const tabBtn=(k,l,i)=>`<button data-act="tab" data-v="${k}" class="${ui.tab===k?'on':''}">${i}${l}</button>`;
+
+function head(){
+  return `<div class="top"><h1>Agenda de Treinos</h1><div class="seg"><button data-act="mode" data-v="week" class="${ui.mode==='week'?'on':''}">Semana</button><button data-act="mode" data-v="month" class="${ui.mode==='month'?'on':''}">Mês</button></div></div>`;
+}
+function noClients(){
+  return db.clients.length?'':`<div class="card hero"><b>Começa por adicionar os teus clientes</b>Depois marcas as sessões no calendário e envias o horário a cada um.<div class="row"><button class="btn" data-act="tab" data-v="clients">Adicionar clientes</button></div></div>`;
+}
+function sundayBanner(dow=today().getDay()){
+  if(dow!==0||!db.clients.length)return '';
+  const p=period('proxima'),withS=db.clients.filter(c=>buildMessage(c,p)),todo=withS.filter(c=>!db.sent[sentKey(c,p)]);
+  if(!withS.length)return '';
+  if(!todo.length)return '<div class="card" style="border-color:var(--pri)"><span class="ok">✓ Horários da próxima semana já enviados a todos.</span></div>';
+  return `<div class="card" style="background:var(--pri-l);border-color:var(--pri)"><b>É domingo: enviar os horários da próxima semana</b><div class="note" style="color:var(--pri-d)">Faltam ${todo.length} de ${withS.length} alunos.</div><div class="row"><button class="btn" data-act="batch">Enviar a todos</button></div></div>`;
+}
+function sessItem(o){
+  const c=client(o.s.clientId);
+  return `<button class="sess" data-act="edit" data-id="${o.s.id}" data-date="${o.date}"><b>${o.s.time}</b><span>${esc(c?c.name:'(cliente apagado)')}</span><small>${o.s.dur} min${o.s.repeat?' · ↻':''}</small></button>`;
+}
+function viewWeek(){
+  const s=startOfWeek(ui.anchor),e=addDays(s,6),occ=occurrences(s,e),tk=ymd(today());
+  const lbl=s.getMonth()===e.getMonth()
+    ?s.getDate()+' – '+e.getDate()+' '+MON[e.getMonth()]+' '+e.getFullYear()
+    :s.getDate()+' '+MON[s.getMonth()]+' – '+e.getDate()+' '+MON[e.getMonth()]+' '+e.getFullYear();
+  let h=head()+noClients()+sundayBanner()+`<div class="nav"><button data-act="prev" aria-label="Anterior">‹</button><div class="lbl">${lbl}<button class="tdy" data-act="today">Hoje</button></div><button data-act="next" aria-label="Seguinte">›</button></div>`;
+  h+='<div class="week">';
+  for(let i=0;i<7;i++){
+    const d=addDays(s,i),k=ymd(d),list=occ.filter(o=>o.date===k);
+    h+=`<section class="day ${k===tk?'today':''}"><header><span><span class="wl">${WD[d.getDay()]}</span><span class="ws">${WDS[d.getDay()]}</span> ${d.getDate()}</span><button data-act="add" data-date="${k}" aria-label="Adicionar sessão">+</button></header>`+
+      (list.length?list.map(sessItem).join(''):'<div class="empty">Sem sessões</div>')+'</section>';
+  }
+  return h+'</div>';
+}
+function viewMonth(){
+  const a=ui.anchor,first=new Date(a.getFullYear(),a.getMonth(),1),gs=startOfWeek(first);
+  const weeks=Math.ceil((dayDiff(first,gs)+new Date(a.getFullYear(),a.getMonth()+1,0).getDate())/7);
+  const occ=occurrences(gs,addDays(gs,weeks*7-1)),tk=ymd(today());
+  let h=head()+noClients()+sundayBanner()+`<div class="nav"><button data-act="prev" aria-label="Anterior">‹</button><div class="lbl" style="text-transform:capitalize">${MONL[a.getMonth()]} ${a.getFullYear()}<button class="tdy" data-act="today">Hoje</button></div><button data-act="next" aria-label="Seguinte">›</button></div><div class="grid">`;
+  ['seg','ter','qua','qui','sex','sáb','dom'].forEach(n=>h+=`<div class="h">${n}</div>`);
+  for(let i=0;i<weeks*7;i++){
+    const d=addDays(gs,i),k=ymd(d),n=occ.filter(o=>o.date===k).length;
+    h+=`<button class="cell ${d.getMonth()!==a.getMonth()?'out':''} ${k===tk?'today':''} ${k===ui.sel?'sel':''}" data-act="sel" data-date="${k}"><span>${d.getDate()}</span>${n?`<span class="n">${n}</span>`:'<span></span>'}</button>`;
+  }
+  h+='</div>';
+  const sd=parse(ui.sel),list=occ.filter(o=>o.date===ui.sel);
+  h+=`<section class="day"><header><span>${WD[sd.getDay()]} ${sd.getDate()} ${MON[sd.getMonth()]}</span><button data-act="add" data-date="${ui.sel}" aria-label="Adicionar sessão">+</button></header>`+
+    (list.length?list.map(sessItem).join(''):'<div class="empty">Sem sessões</div>')+'</section>';
+  return h;
+}
+function viewClients(){
+  const p=period('7'),occ=occurrences(p.from,p.to);
+  let h=`<div class="top"><h1>Clientes</h1><button class="btn ghost" data-act="settings">Definições</button></div>
+  <div class="row"><button class="btn" data-act="newclient">+ Cliente</button><button class="btn sec" data-act="batch" ${db.clients.length?'':'disabled'}>Enviar a todos</button></div><div class="row"><button class="btn sec" data-act="import">Importar do Google (ficheiro ou lista)</button></div><div class="note">${syncMsg()}</div>`;
+  if(!db.clients.length)h+='<div class="card hero"><b>Ainda sem clientes</b>Adiciona o nome e o telemóvel de cada um.</div>';
+  [...db.clients].sort((a,b)=>a.name.localeCompare(b.name,'pt')).forEach(c=>{
+    const n=occ.filter(o=>o.s.clientId===c.id).length;
+    h+=`<div class="card cli"><div class="info"><b>${esc(c.name)}</b><small>${esc(c.phone||'sem telemóvel')}${c.email?' · '+esc(c.email):''} · ${n} ${n===1?'sessão':'sessões'} nos próx. 7 dias</small></div>
+    <button class="btn sm" data-act="send" data-id="${c.id}">Enviar horário</button><button class="btn sec sm" data-act="editclient" data-id="${c.id}" aria-label="Editar">✎</button></div>`;
+  });
+  return h;
+}
+
+/* ---------- janelas ---------- */
+function modal(html){$('#layer').innerHTML=`<div class="ov" data-act="ovclose"><div class="modal" role="dialog">${html}</div></div>`}
+function closeModal(){$('#layer').innerHTML=''}
+let yesFn=null;
+function ask(msg,fn){yesFn=fn;modal(`<h2>${esc(msg)}</h2><div class="row"><button class="btn danger" data-act="yes">Sim, apagar</button><button class="btn sec" data-act="close">Cancelar</button></div>`)}
+function toast(t){const e=document.createElement('div');e.className='toast';e.textContent=t;document.body.appendChild(e);setTimeout(()=>e.remove(),2600)}
+
+function openSession(o){
+  const s=o.id?db.sessions.find(x=>x.id===o.id):null;
+  if(!s&&!db.clients.length){toast('Adiciona primeiro um cliente');ui.tab='clients';render();return}
+  ui.edit={id:s?s.id:null,occ:o.date};
+  const rep=s&&s.repeat;
+  const opts=db.clients.map(c=>`<option value="${c.id}" ${s&&s.clientId===c.id?'selected':''}>${esc(c.name)}</option>`).join('');
+  const od=parse(o.date);
+  modal(`<h2>${s?'Sessão':'Nova sessão'}</h2>
+  ${rep?`<div class="radio"><input type="radio" name="scope" id="sc-one" value="one" checked><label for="sc-one" style="margin:0;color:inherit;font-size:inherit">Só esta (${od.getDate()} ${MON[od.getMonth()]})</label></div>
+  <div class="radio"><input type="radio" name="scope" id="sc-all" value="all"><label for="sc-all" style="margin:0;color:inherit;font-size:inherit">Todas as semanas</label></div>`:''}
+  <label>Cliente</label><select id="f-client">${opts}</select>
+  <label>Dia</label><input type="date" id="f-date" value="${o.date}">
+  <div class="row"><div><label>Hora</label><input type="time" id="f-time" value="${s?s.time:'18:00'}"></div><div><label>Duração (min)</label><input type="number" id="f-dur" min="5" step="5" value="${s?s.dur:60}"></div></div>
+  <div id="repBox" ${rep?'style="display:none"':''}>
+    <label class="chk"><input type="checkbox" id="f-repeat" ${rep?'checked':''}> Repetir todas as semanas</label>
+    <div id="untilBox" ${rep?'':'style="display:none"'}><label>Até (opcional)</label><input type="date" id="f-until" value="${s&&s.until||''}"></div>
+  </div>
+  <div class="row"><button class="btn" data-act="savesess">Guardar</button><button class="btn sec" data-act="close">Cancelar</button></div>
+  ${s?`<div class="row"><a class="btn sec sm" target="_blank" rel="noopener" href="${esc(gcalSession({s,date:o.date}))}">+ Google Calendar${rep?' (repete)':''}</a></div>`:''}
+  ${s?(rep?`<div class="row"><button class="btn danger sm" data-act="delsess" data-v="one">Apagar só esta</button><button class="btn danger sm" data-act="delsess" data-v="all">Apagar a série toda</button></div>`:`<div class="row"><button class="btn danger sm" data-act="delsess" data-v="all">Apagar sessão</button></div>`):''}`);
+}
+function syncSession(){
+  const sc=document.querySelector('input[name=scope]:checked');
+  const rb=$('#repBox');
+  if(sc)rb.style.display=sc.value==='all'?'':'none';
+  const r=$('#f-repeat');
+  $('#untilBox').style.display=r&&r.checked?'':'none';
+}
+function saveSession(){
+  const clientId=$('#f-client').value,date=$('#f-date').value,time=$('#f-time').value,dur=parseInt($('#f-dur').value,10)||60;
+  if(!clientId||!date||!time){toast('Preenche cliente, dia e hora');return}
+  const repeat=$('#f-repeat').checked,until=repeat?($('#f-until').value||''):'';
+  const {id,occ}=ui.edit;
+  if(!id){
+    db.sessions.push({id:uid(),clientId,date,time,dur,repeat,until,skip:[]});
+  }else{
+    const s=db.sessions.find(x=>x.id===id),sc=document.querySelector('input[name=scope]:checked');
+    if(s.repeat&&sc&&sc.value==='one'){
+      s.skip=(s.skip||[]).concat(occ);
+      db.sessions.push({id:uid(),clientId,date,time,dur,repeat:false,until:'',skip:[]});
+    }else{
+      const delta=dayDiff(parse(date),parse(occ));
+      s.clientId=clientId;s.time=time;s.dur=dur;s.repeat=repeat;s.until=until;
+      s.date=repeat?ymd(addDays(parse(s.date),delta)):date;
+      if(!repeat)s.skip=[];
+    }
+  }
+  save();closeModal();ui.anchor=parse(date);ui.sel=date;render();toast('Sessão guardada');
+}
+function delSession(mode){
+  const {id,occ}=ui.edit,s=db.sessions.find(x=>x.id===id);
+  if(!s)return;
+  if(mode==='one'){s.skip=(s.skip||[]).concat(occ);save();closeModal();render();return}
+  ask(s.repeat?'Apagar a série toda?':'Apagar esta sessão?',()=>{db.sessions=db.sessions.filter(x=>x.id!==id);save();render()});
+}
+
+function openClient(id){
+  const c=id?client(id):null;ui.edit={clientId:id||null};
+  modal(`<h2>${c?'Cliente':'Novo cliente'}</h2>
+  <label>Nome</label><input id="c-name" value="${esc(c?c.name:'')}" autocomplete="off">
+  <label>Telemóvel (para WhatsApp e SMS)</label><input id="c-phone" type="tel" inputmode="tel" placeholder="912 345 678 ou +34 600 000 000" value="${esc(c?c.phone:'')}">
+  <label>Email (opcional)</label><input id="c-email" type="email" value="${esc(c?c.email||'':'')}">
+  <div class="note">Números com 9 dígitos são tratados como Portugal (+351). Para outros países, escreve o + e o indicativo.</div>
+  <div class="row"><button class="btn" data-act="saveclient">Guardar</button><button class="btn sec" data-act="close">Cancelar</button></div>
+  ${c?'<div class="row"><button class="btn danger sm" data-act="delclient">Apagar cliente</button></div>':''}`);
+}
+function saveClient(){
+  const name=$('#c-name').value.trim(),phone=$('#c-phone').value.trim(),email=$('#c-email').value.trim();
+  if(!name){toast('Escreve o nome do cliente');return}
+  const id=ui.edit.clientId;
+  if(id){Object.assign(client(id),{name,phone,email})}else{db.clients.push({id:uid(),name,phone,email})}
+  save();closeModal();render();
+}
+function delClient(){
+  const c=client(ui.edit.clientId),n=db.sessions.filter(s=>s.clientId===c.id).length;
+  ask('Apagar '+c.name+(n?' e as suas '+n+' sessões marcadas?':'?'),()=>{
+    db.clients=db.clients.filter(x=>x.id!==c.id);db.sessions=db.sessions.filter(s=>s.clientId!==c.id);
+    save();render();
+  });
+}
+
+/* enviar horário a um cliente */
+const chOpts=sel=>Object.entries(CH).map(([k,v])=>`<option value="${k}" ${sel===k?'selected':''}>${v}</option>`).join('');
+const perOpts=sel=>[['proxima','Próxima semana'],['esta','Esta semana'],['7','Próximos 7 dias'],['14','Próximos 14 dias']].map(([k,l])=>`<option value="${k}" ${k===sel?'selected':''}>${l}</option>`).join('');
+function openSend(id,pk){
+  const c=client(id);ui.edit={sendId:id,pk:pk||'proxima'};
+  modal(`<h2>Enviar horário a ${esc(c.name)}</h2>
+  <div class="row"><div><label>Período</label><select id="s-per">${perOpts(ui.edit.pk)}</select></div>
+  <div><label>Enviar por</label><select id="s-ch">${chOpts(db.settings.channel)}</select></div></div>
+  <label>Mensagem (podes editar)</label><textarea id="s-msg"></textarea>
+  <div class="note" id="s-note"></div>
+  <div class="row"><a class="btn" id="s-go" data-act="dosend" rel="noopener">Abrir</a><button class="btn sec" data-act="copymsg">Copiar mensagem</button></div>
+  <div class="row"><button class="btn ghost" data-act="close">Fechar</button></div>`);
+  refreshSend(true);
+}
+function refreshSend(regen){
+  const c=client(ui.edit.sendId),p=period($('#s-per').value),ch=$('#s-ch').value;
+  if(regen)$('#s-msg').value=buildMessage(c,p)||'';
+  const text=$('#s-msg').value.trim(),go=$('#s-go');
+  const link=text?linkFor(ch,c,text):null;
+  let note='',cls='note';
+  if(!text){note='Este cliente não tem sessões neste período.';cls+=' warn'}
+  else if(!link){note='Falta '+(ch==='email'?'o email':'o telemóvel')+' deste cliente.';cls+=' warn'}
+  else if(db.sent[sentKey(c,p)])note='✓ Já enviado para este período.';
+  $('#s-note').className=cls;$('#s-note').textContent=note;
+  go.textContent='Abrir '+CH[ch];
+  if(link){go.href=link;go.classList.remove('disabled');if(ch==='whatsapp')go.target='_blank';else go.removeAttribute('target')}
+  else{go.removeAttribute('href');go.removeAttribute('target');go.classList.add('disabled')}
+}
+function markSent(c,p){db.sent[sentKey(c,p)]=true;save()}
+
+/* enviar a todos */
+function openBatch(pk,ch){
+  ui.edit={pk:pk||'proxima',ch:ch||db.settings.channel};
+  const p=period(ui.edit.pk);
+  const rows=[...db.clients].sort((a,b)=>a.name.localeCompare(b.name,'pt')).map(c=>{
+    const msg=buildMessage(c,p),link=msg?linkFor(ui.edit.ch,c,msg):null,sent=db.sent[sentKey(c,p)];
+    let right;
+    if(!msg)right='<small style="color:var(--mute)">sem sessões</small>';
+    else if(!link)right='<small style="color:var(--warn);font-weight:600">sem '+(ui.edit.ch==='email'?'email':'telemóvel')+'</small>';
+    else right=(sent?'<span class="ok">✓</span>':'')+`<a class="btn sm ${sent?'sec':''}" data-act="batchsend" data-id="${c.id}" href="${esc(link)}" ${ui.edit.ch==='whatsapp'?'target="_blank"':''} rel="noopener">${sent?'Reenviar':'Enviar'}</a>`;
+    return `<div class="card cli" style="margin-bottom:6px"><div class="info"><b>${esc(c.name)}</b></div>${right}</div>`;
+  }).join('');
+  modal(`<h2>Enviar a todos</h2>
+  <div class="row"><div><label>Período</label><select id="b-per">${perOpts(ui.edit.pk)}</select></div>
+  <div><label>Enviar por</label><select id="b-ch">${chOpts(ui.edit.ch)}</select></div></div>
+  <div class="note">Carrega em «Enviar» em cada cliente: abre a conversa com a mensagem pronta e tu só confirmas. Volta à app para o seguinte. Para mudar o texto, edita o modelo em Definições.</div>
+  ${rows}<div class="row"><button class="btn sec" data-act="close">Fechar</button></div>`);
+}
+
+/* definições */
+function openSettings(){
+  modal(`<h2>Definições</h2>
+  <div class="note">${syncMsg()}</div>
+  ${sbSess?`<div class="row"><button class="btn sec sm" data-act="logout">Sair (${esc(sbSess.email)})</button></div>`:''}
+  <div class="row"><a class="btn sec sm" target="_blank" rel="noopener" href="${esc(gcalSunday())}">+ Lembrete de domingo no Google Calendar</a></div>
+  <label>O teu nome (assina as mensagens)</label><input id="st-name" value="${esc(db.settings.trainer)}">
+  <label>Modelo da mensagem</label><textarea id="st-tpl">${esc(db.settings.template)}</textarea>
+  <div class="note">Palavras que a app preenche: {nome} {periodo} {sessoes} {treinador}</div>
+  <div class="row"><button class="btn" data-act="savesettings">Guardar</button><button class="btn sec" data-act="resettpl">Modelo original</button></div>
+  <label>Cópia de segurança</label>
+  <div class="note">Os dados ficam só neste telemóvel. Copia a cópia de vez em quando e guarda-a numa nota.</div>
+  <textarea id="st-bk" style="min-height:90px" placeholder="Cola aqui uma cópia para restaurar"></textarea>
+  <div class="row"><button class="btn sec sm" data-act="backup">Copiar cópia</button><button class="btn sec sm" data-act="restore">Restaurar</button></div>
+  <div class="row"><button class="btn sec" data-act="close">Fechar</button></div>`);
+}
+
+/* ---------- importar do Google Calendar (.ics) ---------- */
+const ICSD={SU:0,MO:1,TU:2,WE:3,TH:4,FR:5,SA:6};
+function icsUnescape(v){return v.replace(/\\[nN]/g,' ').replace(/\\([,;\\])/g,'$1').trim()}
+function parseICS(text){
+  const lines=text.replace(/\r\n?/g,'\n').replace(/\n[ \t]/g,'').split('\n'),evs=[];
+  let cur=null;
+  for(let ln of lines){
+    ln=ln.trimEnd();
+    if(ln==='BEGIN:VEVENT'){cur={att:[]};continue}
+    if(ln==='END:VEVENT'){if(cur)evs.push(cur);cur=null;continue}
+    if(!cur)continue;
+    const i=ln.indexOf(':');if(i<0)continue;
+    const [name,...pp]=ln.slice(0,i).split(';'),params=pp.join(';'),val=ln.slice(i+1);
+    switch(name.toUpperCase()){
+      case 'SUMMARY':cur.summary=icsUnescape(val);break;
+      case 'DTSTART':cur.start={val,params};break;
+      case 'DTEND':cur.end={val,params};break;
+      case 'RRULE':cur.rrule=val;break;
+      case 'EXDATE':(cur.ex=cur.ex||[]).push({val,params});break;
+      case 'STATUS':cur.status=val.toUpperCase();break;
+      case 'UID':cur.uid=val;break;
+      case 'RECURRENCE-ID':cur.recid={val,params};break;
+      case 'DESCRIPTION':case 'LOCATION':cur.text=(cur.text||'')+' '+icsUnescape(val);break;
+      case 'ATTENDEE':{const m=val.match(/^mailto:(.+)$/i);if(m&&!/CUTYPE=RESOURCE/i.test(params))cur.att.push(m[1].toLowerCase());break}
+      case 'ORGANIZER':{const m=val.match(/^mailto:(.+)$/i);if(m)cur.org=m[1].toLowerCase();break}
+    }
+  }
+  return evs;
+}
+function wallToDate(Y,Mo,D,h,mi,tz){
+  const f=new Intl.DateTimeFormat('en-US',{timeZone:tz,hourCycle:'h23',year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric'});
+  const off=t=>{const p={};f.formatToParts(new Date(t)).forEach(x=>p[x.type]=+x.value);return Date.UTC(p.year,p.month-1,p.day,p.hour,p.minute)-t};
+  const g=Date.UTC(Y,Mo,D,h,mi);
+  return new Date(g-off(g-off(g)));
+}
+function icsDT(o){
+  if(!o)return null;
+  const v=o.val.trim();
+  let m=v.match(/^(\d{4})(\d\d)(\d\d)$/);
+  if(m)return{allDay:true,date:m[1]+'-'+m[2]+'-'+m[3]};
+  m=v.match(/^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)?(Z?)$/);
+  if(!m)return null;
+  const [,Y,Mo,D,h,mi,,z]=m;let d=null;
+  if(z)d=new Date(Date.UTC(+Y,+Mo-1,+D,+h,+mi));
+  else{
+    const tz=(o.params.match(/TZID=([^;:]+)/)||[])[1],dev=Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if(tz&&tz!==dev){try{d=wallToDate(+Y,+Mo-1,+D,+h,+mi,tz)}catch(e){d=null}}
+    if(!d)d=new Date(+Y,+Mo-1,+D,+h,+mi);
+  }
+  return{allDay:false,date:ymd(d),time:pad(d.getHours())+':'+pad(d.getMinutes()),ms:d.getTime()};
+}
+const PHONE_RE=/(?:\+\d{2,3}[\s.-]?)?9[1236]\d[\s.-]?\d{3}[\s.-]?\d{3}/;
+function icsPlan(evs){
+  const t=ymd(today()),limit=ymd(addDays(today(),90)),sk={allday:0,cancelled:0,unsupported:0,past:0},items=[];
+  const overrides=[];
+  for(const e of evs){
+    if(e.status==='CANCELLED'){sk.cancelled++;continue}
+    const st=icsDT(e.start);
+    if(!st||st.allDay){sk.allday++;continue}
+    const en=icsDT(e.end);
+    let dur=en&&!en.allDay?Math.round((en.ms-st.ms)/60000):60;if(!(dur>0&&dur<=600))dur=60;
+    const others=e.att.filter(a=>a!==e.org);
+    const ph=(e.text||'').match(PHONE_RE);
+    const base={title:e.summary||'(sem título)',date:st.date,time:st.time,dur,repeat:false,until:'',skip:[],uid:e.uid,email:others.length===1?others[0]:'',phone:ph?ph[0].trim():''};
+    if(e.recid){overrides.push({e,base,rid:icsDT(e.recid)});continue}
+    if(!e.rrule){if(st.date<t){sk.past++}else items.push(base);continue}
+    const r={};e.rrule.split(';').forEach(x=>{const [k,v]=x.split('=');r[k]=v});
+    if(r.FREQ!=='WEEKLY'){sk.unsupported++;continue}
+    const interval=parseInt(r.INTERVAL||'1',10)||1;
+    const days=(r.BYDAY||'').split(',').map(x=>ICSD[x.replace(/[^A-Z]/g,'')]).filter(x=>x!==undefined);
+    if(!days.length)days.push(parse(st.date).getDay());
+    let until=r.UNTIL?r.UNTIL.slice(0,4)+'-'+r.UNTIL.slice(4,6)+'-'+r.UNTIL.slice(6,8):'';
+    if(r.COUNT){const weeks=Math.ceil(parseInt(r.COUNT,10)/days.length);until=ymd(addDays(parse(st.date),(weeks-1)*7*interval+6))}
+    if(until&&until<t){sk.past++;continue}
+    const ex=[];
+    (e.ex||[]).forEach(x=>x.val.split(',').forEach(v=>{const d=icsDT({val:v,params:x.params});if(d)ex.push(d.date)}));
+    for(const wd of days){
+      const first=addDays(parse(st.date),(wd-parse(st.date).getDay()+7)%7);
+      if(interval===1)items.push({...base,date:ymd(first),repeat:true,until,skip:ex.slice()});
+      else{
+        const end=until&&until<limit?until:limit;
+        for(let d=first;ymd(d)<=end;d=addDays(d,7*interval)){const k=ymd(d);if(k>=t&&!ex.includes(k))items.push({...base,date:k})}
+      }
+    }
+  }
+  for(const o of overrides){ /* ocorrência movida: tira a original da série e traz a nova */
+    if(o.rid)items.forEach(it=>{if(it.uid===o.e.uid&&it.repeat)it.skip.push(o.rid.date)});
+    if(o.base.date>=t)items.push(o.base);else sk.past++;
+  }
+  const g={};
+  items.forEach(it=>{const x=g[it.title]=g[it.title]||{title:it.title,items:[],rep:0,one:0,email:'',phone:''};x.items.push(it);it.repeat?x.rep++:x.one++;x.email=x.email||it.email;x.phone=x.phone||it.phone});
+  return{items,groups:Object.values(g).sort((a,b)=>b.items.length-a.items.length||a.title.localeCompare(b.title,'pt')),skipped:sk};
+}
+const cleanTitle=(t,strip)=>{
+  let r=t.trim();const x=(strip||'').trim();
+  if(x&&r.toLowerCase().startsWith(x.toLowerCase()))r=r.slice(x.length);
+  return r.replace(/^[\s\-–—:·|]+/,'').trim();
+};
+let imp=null;
+function openImport(){
+  modal(`<h2>Importar do Google Calendar</h2>
+  <div class="note"><b>1.</b> No Google Calendar, no computador: ⚙ Definições → Importar e exportar → <b>Exportar</b>. Descarrega um ficheiro .zip.<br><b>2.</b> Abre o .zip com duplo clique: sai um ficheiro .ics por calendário.<br><b>3.</b> Escolhe aqui o .ics do calendário dos treinos.</div>
+  <label>Ficheiro .ics</label><input type="file" id="ics-file" accept=".ics,text/calendar" multiple>
+  <div class="note">O título de cada evento passa a ser o nome do cliente. As sessões semanais ficam semanais; as passadas são ignoradas.</div>
+  <label>Ou cola aqui a tua lista de texto</label>
+  <textarea id="list-text" style="min-height:120px" placeholder="Ana - 22/12 às 18h&#10;Rui - 21 e 23/12 às 10h&#10;Marta - MSG"></textarea>
+  <div class="note">Uma linha por cliente: «Nome - dia/mês às hora». Podes pôr vários dias («21 e 23/12 às 10h») ou várias datas na mesma linha. «MSG» e «Férias» ficam como cliente sem sessão.</div>
+  <div class="row"><button class="btn" data-act="readlist">Ler lista</button><button class="btn sec" data-act="close">Cancelar</button></div>`);
+}
+async function onIcsFile(files){
+  try{
+    const texts=await Promise.all([...files].map(f=>f.text()));
+    const evs=texts.flatMap(parseICS);
+    if(!evs.length){toast('Não encontrei eventos neste ficheiro');return}
+    openImportPreview(icsPlan(evs));
+  }catch(e){toast('Não consegui ler o ficheiro')}
+}
+function openImportPreview(plan){
+  imp=plan;const sk=plan.skipped||{};
+  const skTxt=[sk.past&&sk.past+' passadas',sk.allday&&sk.allday+' de dia inteiro',sk.cancelled&&sk.cancelled+' canceladas',sk.unsupported&&sk.unsupported+' diárias/mensais'].filter(Boolean).join(', ');
+  if(!plan.groups.length){modal(`<h2>Nada para importar</h2><div class="note">Não encontrei nada que a app use${skTxt?' (ignorei: '+skTxt+')':''}.</div><div class="row"><button class="btn sec" data-act="close">Fechar</button></div>`);return}
+  const rows=plan.groups.map((g,i)=>{
+    const parts=[g.rep&&g.rep+' semanal'+(g.rep>1?'is':''),g.one&&g.one+' única'+(g.one>1?'s':''),g.note,g.email,g.phone].filter(Boolean).map(esc).join(' · ');
+    return `<div class="card" style="padding:8px 10px;margin-bottom:6px"><label class="chk" style="margin:0;font-size:15px"><input type="checkbox" id="im-c${i}" ${g.checked===false?'':'checked'}><input id="im-n${i}" data-title="${esc(g.title)}" value="${esc(g.title)}" style="flex:1;width:auto;height:auto"></label><div class="note" style="margin:4px 0 0">${parts||'sem sessões'}</div></div>`;
+  }).join('');
+  modal(`<h2>Importar ${plan.items.length} sessões</h2>
+  <div class="note">${plan.groups.length} nomes encontrados${skTxt?'. Ignorei: '+skTxt:''}. Cada nome será um cliente: corrige o que for preciso e desmarca o que não for cliente.</div>
+  <label>Texto a tirar do início dos nomes (opcional, ex.: «Treino»)</label><input id="im-strip" placeholder="Treino">
+  <div class="row"><button class="btn sec sm" data-act="imall">Marcar todos</button><button class="btn sec sm" data-act="imnone">Desmarcar todos</button></div>
+  <div style="max-height:42vh;overflow:auto;margin:6px 0">${rows}</div>
+  <div class="row"><button class="btn" data-act="doimport">Importar</button><button class="btn sec" data-act="close">Cancelar</button></div>`);
+}
+/* lista em texto: «Nome - 22/12 às 18h e 26/12 às 9:30», «Nome - MSG», «Nome - Férias» */
+const LIST_DT=/(\d{1,2}(?:\s*(?:e|,)\s*\d{1,2})*)\s*\/\s*(\d{1,2})\s*[aàá]s\s*(\d{1,2})(?:\s*[:h]\s*(\d{2}))?\s*h?/gi;
+function listPlan(text){
+  const t=today(),raw=[];
+  text.split(/\r?\n/).forEach(l0=>{
+    let l=l0.replace(/^\s*(\[[ xX]?\]|[☑☐✓✔•*-])\s*/,'').trim();
+    if(!l||/^hor[aá]rio\s*$/i.test(l))return;
+    const parts=l.split(/\s\/\s/);let cur=parts[0];
+    for(const q of parts.slice(1)){
+      if(/\d/.test(cur)&&/^[^\d\/]+?(\s+[-–]\s*|\s*[-–]\s+|:\s)/.test(q)){raw.push(cur);cur=q}else cur+=' / '+q;
+    }
+    raw.push(cur);
+  });
+  const groups={},items=[];
+  const fixName=n=>n.replace(/^studio\s*:\s*/i,'Studio ').replace(/\(\s+/g,'(').replace(/\s+\)/g,')').replace(/\s+/g,' ').trim();
+  for(const l of raw){
+    let name,rest=null;
+    const m=l.match(/^(.*?)(?:\s+[-–]\s*|\s*[-–]\s+)(.*)$/)||l.match(/^([^:]+):\s*(.*)$/);
+    if(m){name=fixName(m[1]);rest=m[2].trim()}else name=fixName(l);
+    if(!name)continue;
+    const key=name.toLowerCase();
+    const g=groups[key]=groups[key]||{title:name,items:[],rep:0,one:0,email:'',phone:'',note:'',checked:rest!==null};
+    if(rest===null){g.note=g.note||'não parece um cliente (sem « - »)';continue}
+    let found=0;LIST_DT.lastIndex=0;let x;
+    while((x=LIST_DT.exec(rest))){
+      const mo=+x[2],h=+x[3],mi=+(x[4]||0);
+      if(mo<1||mo>12||h>23||mi>59)continue;
+      x[1].split(/\D+/).filter(Boolean).forEach(ds=>{
+        const d=+ds;if(d<1||d>31)return;
+        let dt=new Date(t.getFullYear(),mo-1,d);
+        if(dayDiff(t,dt)>180)dt=new Date(t.getFullYear()+1,mo-1,d);
+        const it={title:name,date:ymd(dt),time:pad(h)+':'+pad(mi),dur:60,repeat:false,until:'',skip:[],email:'',phone:''};
+        if(!g.items.some(y=>y.date===it.date&&y.time===it.time)){g.items.push(it);items.push(it);g.one++;found++}
+      });
+    }
+    if(!found){
+      if(/^msg/i.test(rest))g.note=g.note||'sem horário (MSG)';
+      else if(/^f[eé]rias/i.test(rest))g.note=g.note||'férias';
+      else if(rest)g.note=g.note||'não percebi: '+rest;
+    }
+  }
+  const gs=Object.values(groups);
+  gs.forEach(g=>{if(g.items.length)g.note=''});
+  return{items,groups:gs,skipped:{}};
+}
+function doImport(){
+  let nc=0,ns=0;
+  imp.groups.forEach((g,i)=>{
+    if(!$('#im-c'+i).checked)return;
+    const name=$('#im-n'+i).value.trim();if(!name)return;
+    let c=db.clients.find(x=>x.name.trim().toLowerCase()===name.toLowerCase());
+    if(!c){c={id:uid(),name,phone:g.phone||'',email:g.email||''};db.clients.push(c);nc++}
+    else{if(!c.phone&&g.phone)c.phone=g.phone;if(!c.email&&g.email)c.email=g.email}
+    g.items.forEach(it=>{
+      if(db.sessions.some(x=>x.clientId===c.id&&x.date===it.date&&x.time===it.time&&!!x.repeat===it.repeat))return;
+      db.sessions.push({id:uid(),clientId:c.id,date:it.date,time:it.time,dur:it.dur,repeat:it.repeat,until:it.until,skip:it.skip});ns++;
+    });
+  });
+  save();closeModal();ui.tab='clients';render();
+  const nop=db.clients.filter(c=>!c.phone).length;
+  toast('Importei '+nc+' clientes e '+ns+' sessões'+(nop?'. Faltam telemóveis: '+nop:''));
+  imp=null;
+}
+
+/* ---------- eventos ---------- */
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-act]');if(!t)return;
+  const a=t.dataset.act,v=t.dataset.v;
+  if(a==='ovclose'){if(e.target===t)closeModal();return}
+  switch(a){
+    case 'tab':ui.tab=v;render();break;
+    case 'mode':ui.mode=v;render();break;
+    case 'prev':case 'next':{
+      const k=a==='next'?1:-1;
+      ui.anchor=ui.mode==='week'?addDays(ui.anchor,7*k):new Date(ui.anchor.getFullYear(),ui.anchor.getMonth()+k,1);
+      if(ui.mode==='month')ui.sel=ymd(ui.anchor);
+      render();break}
+    case 'today':ui.anchor=today();ui.sel=ymd(today());render();break;
+    case 'sel':ui.sel=t.dataset.date;render();break;
+    case 'add':openSession({date:t.dataset.date});break;
+    case 'edit':openSession({id:t.dataset.id,date:t.dataset.date});break;
+    case 'close':closeModal();break;
+    case 'savesess':saveSession();break;
+    case 'delsess':delSession(v);break;
+    case 'newclient':openClient();break;
+    case 'editclient':openClient(t.dataset.id);break;
+    case 'saveclient':saveClient();break;
+    case 'delclient':delClient();break;
+    case 'send':openSend(t.dataset.id);break;
+    case 'dosend':{
+      if(t.classList.contains('disabled'))break;
+      db.settings.channel=$('#s-ch').value;markSent(client(ui.edit.sendId),period($('#s-per').value));
+      setTimeout(()=>refreshSend(false),0);break}
+    case 'copymsg':{
+      const ta=$('#s-msg');ta.select();
+      (navigator.clipboard?navigator.clipboard.writeText(ta.value):Promise.reject()).then(()=>toast('Mensagem copiada'),()=>toast('Texto seleccionado: copia-o'));break}
+    case 'yes':{const f=yesFn;yesFn=null;closeModal();if(f)f();break}
+    case 'batch':openBatch();break;
+    case 'batchsend':{
+      db.settings.channel=ui.edit.ch;markSent(client(t.dataset.id),period(ui.edit.pk));
+      t.textContent='Reenviar';t.classList.add('sec');
+      if(!t.previousElementSibling)t.insertAdjacentHTML('beforebegin','<span class="ok">✓</span>');
+      break}
+    case 'login':doLogin(false);break;
+    case 'signup':doLogin(true);break;
+    case 'logout':logout();break;
+    case 'import':openImport();break;
+    case 'readlist':{const tx=$('#list-text').value;if(!tx.trim()){toast('Cola primeiro a lista');break}openImportPreview(listPlan(tx));break}
+    case 'imall':case 'imnone':imp.groups.forEach((g,i)=>{$('#im-c'+i).checked=a==='imall'});break;
+    case 'doimport':doImport();break;
+    case 'settings':openSettings();break;
+    case 'savesettings':db.settings.trainer=$('#st-name').value.trim();db.settings.template=$('#st-tpl').value.trim()||DEFAULT_TEMPLATE;save();closeModal();toast('Guardado');break;
+    case 'resettpl':$('#st-tpl').value=DEFAULT_TEMPLATE;break;
+    case 'backup':{
+      const txt=JSON.stringify(db);$('#st-bk').value=txt;
+      (navigator.clipboard?navigator.clipboard.writeText(txt):Promise.reject()).then(()=>toast('Cópia copiada'),()=>{$('#st-bk').select();toast('Copia o texto da caixa')});break}
+    case 'restore':{
+      try{const d=JSON.parse($('#st-bk').value);if(!Array.isArray(d.clients)||!Array.isArray(d.sessions))throw 0;
+        ask('Substituir tudo pelos dados da cópia?',()=>{db=fix(d);save();render();toast('Restaurado')})}catch(_){toast('Cópia inválida')}
+      break}
+  }
+});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='lg-pw')doLogin(false)});
+document.addEventListener('input',e=>{
+  if(e.target.id==='s-msg')refreshSend(false);
+  else if(e.target.id==='im-strip')document.querySelectorAll('[id^=im-n]').forEach(n=>{n.value=cleanTitle(n.dataset.title,e.target.value)||n.dataset.title});
+});
+document.addEventListener('change',e=>{
+  const id=e.target.id;
+  if(id==='ics-file'){onIcsFile(e.target.files);return}
+  if(id==='s-per')refreshSend(true);
+  else if(id==='s-ch')refreshSend(false);
+  else if(id==='b-per'||id==='b-ch')openBatch($('#b-per').value,$('#b-ch').value);
+  else if(id==='f-repeat'||e.target.name==='scope')syncSession();
+});
+
+render();
+if(sbOn())initSupabase();else initCloud();
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
