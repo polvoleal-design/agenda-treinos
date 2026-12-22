@@ -86,6 +86,20 @@ textarea{min-height:170px;resize:vertical;line-height:1.35}
 .toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#14201f;color:#fff;padding:10px 16px;border-radius:12px;z-index:20;font-size:15px;max-width:90vw}
 .hero{text-align:center;padding:26px 10px;color:var(--mute)}
 .hero b{display:block;color:var(--ink);font-size:18px;margin-bottom:6px}
+.lock{position:fixed;inset:0;z-index:100;background:linear-gradient(160deg,#14998e,#0a5a54);color:#fff;display:flex;align-items:center;justify-content:center;padding:env(safe-area-inset-top) 20px env(safe-area-inset-bottom);overflow:auto}
+.lk-in{width:100%;max-width:340px;text-align:center}
+.lk-in h2{margin:12px 0 4px;font-size:20px;color:#fff}
+.lk-ic img{width:84px;height:84px;border-radius:20px;box-shadow:0 6px 20px #0005}
+.lk-dots{display:flex;gap:14px;justify-content:center;margin:16px 0 6px;min-height:16px}
+.lk-dots i{width:14px;height:14px;border-radius:50%;border:2px solid #fff}
+.lk-dots i.f{background:#fff}
+.lk-msg{min-height:22px;font-size:14px;color:#ffd7d7;font-weight:700}
+.lk-pad{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:10px auto 14px;max-width:280px}
+.lk-pad button{width:72px;height:72px;justify-self:center;border-radius:50%;background:#ffffff26;color:#fff;font-size:26px;font-weight:600}
+.lk-pad button.t{font-size:14px;background:none}
+.lk-p{font-size:15px;line-height:1.4}
+.lock .btn{width:100%;margin-top:10px}
+.lock .btn.sec{background:#ffffff26;color:#fff;border-color:transparent}
 </style>
 </head>
 <body>
@@ -597,12 +611,15 @@ function openSettings(){
   <div class="note">${syncMsg()}</div>
   ${sbSess?`<div class="row"><button class="btn sec sm" data-act="logout">Sair (${esc(sbSess.email)})</button></div>`:''}
   <div class="row"><a class="btn sec sm" target="_blank" rel="noopener" href="${esc(gcalSunday())}">+ Lembrete de domingo no Google Calendar</a></div>
+  <label>Proteção dos dados</label>
+  ${pinSupported()?`<div class="row"><button class="btn sec sm" data-act="${lockCfg?'pinchange':'pinset'}">${lockCfg?'Mudar código de bloqueio':'Definir código de bloqueio'}</button>${lockCfg?'<button class="btn sec sm" data-act="pinremove">Remover código</button>':''}</div>`:''}
+  <div class="row"><button class="btn sec sm" data-act="privacy">Aviso de privacidade para clientes</button><button class="btn danger sm" data-act="openwipe">Apagar todos os dados</button></div>
   <label>O teu nome (assina as mensagens)</label><input id="st-name" value="${esc(db.settings.trainer)}">
   <label>Modelo da mensagem</label><textarea id="st-tpl">${esc(db.settings.template)}</textarea>
   <div class="note">Palavras que a app preenche: {nome} {periodo} {sessoes} {treinador}</div>
   <div class="row"><button class="btn" data-act="savesettings">Guardar</button><button class="btn sec" data-act="resettpl">Modelo original</button></div>
   <label>Cópia de segurança</label>
-  <div class="note">Os dados ficam só neste telemóvel. Copia a cópia de vez em quando e guarda-a numa nota.</div>
+  <div class="note">A cópia contém os contactos de todos os clientes: guarda-a num sítio protegido e apaga-a depois de a usares.</div>
   <textarea id="st-bk" style="min-height:90px" placeholder="Cola aqui uma cópia para restaurar"></textarea>
   <div class="row"><button class="btn sec sm" data-act="backup">Copiar cópia</button><button class="btn sec sm" data-act="restore">Restaurar</button></div>
   <div class="row"><button class="btn sec" data-act="close">Fechar</button></div>`);
@@ -804,6 +821,110 @@ function doImport(){
   imp=null;
 }
 
+/* ---------- código de bloqueio (local, só neste aparelho) ---------- */
+const LOCK_KEY='agenda-lock-v1';
+let lockCfg=null;try{lockCfg=JSON.parse(localStorage.getItem(LOCK_KEY)||'null')}catch(e){}
+const lockSave=()=>{try{lockCfg?localStorage.setItem(LOCK_KEY,JSON.stringify(lockCfg)):localStorage.removeItem(LOCK_KEY)}catch(e){}};
+async function pinHash(pin,salt){
+  const enc=new TextEncoder(),k=await crypto.subtle.importKey('raw',enc.encode(pin),'PBKDF2',false,['deriveBits']);
+  const bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt:enc.encode(salt),iterations:100000,hash:'SHA-256'},k,256);
+  return [...new Uint8Array(bits)].map(x=>x.toString(16).padStart(2,'0')).join('');
+}
+const lk={mode:null,buf:'',first:'',cb:null,msg:'',busy:false,hiddenAt:0};
+function lockEl(){let e=document.getElementById('lockscreen');if(!e){e=document.createElement('div');e.id='lockscreen';e.className='lock';document.body.appendChild(e)}return e}
+function lockClose(){const e=document.getElementById('lockscreen');if(e)e.remove();lk.mode=null;lk.buf='';lk.first='';lk.msg=''}
+function lockShow(mode,cb){lk.mode=mode;lk.buf='';lk.first='';lk.cb=cb||null;lk.msg='';lockRender()}
+function lockRender(){
+  const e=lockEl(),m=lk.mode,icon='<div class="lk-ic"><img src="icon-192.png" alt=""></div>';
+  if(m==='cover'){e.innerHTML=`<div class="lk-in">${icon}<h2>Agenda de Treinos</h2></div>`;return}
+  if(m==='forgot'){
+    e.innerHTML=`<div class="lk-in"><h2>Esqueci o código</h2><p class="lk-p">Para voltar a entrar, os dados deste aparelho têm de ser apagados. ${sbOn()?'Continuam guardados na tua conta: voltas a entrar com o email e a palavra-passe.':'Como não há conta, <b>perdes os dados guardados neste aparelho</b>, a não ser que tenhas uma cópia de segurança.'}</p><button class="btn danger" data-act="lkwipe">Apagar dados deste aparelho</button><button class="btn sec" data-act="lkback">Voltar</button></div>`;return;
+  }
+  const titles={unlock:'Introduz o código',verify:'Introduz o código atual',set1:'Escolhe um código (4 a 6 dígitos)',set2:'Repete o código'};
+  const fixed=m==='unlock'||m==='verify',n=fixed?lockCfg.len:6;
+  const dots=Array.from({length:n},(_,i)=>`<i class="${i<lk.buf.length?'f':''}"></i>`).join('');
+  const left=m==='unlock'?'<button class="t" data-act="lkforgot">Esqueci</button>':'<button class="t" data-act="lkcancel">Cancelar</button>';
+  const keys=[1,2,3,4,5,6,7,8,9].map(d=>`<button data-act="lkd" data-v="${d}">${d}</button>`).join('')+left+'<button data-act="lkd" data-v="0">0</button><button class="t" data-act="lkdel" aria-label="Apagar">⌫</button>';
+  e.innerHTML=`<div class="lk-in">${icon}<h2>${titles[m]}</h2><div class="lk-dots">${dots}</div><div class="lk-msg">${esc(lk.msg)}</div><div class="lk-pad">${keys}</div>${fixed?'':`<button class="btn" data-act="lkok" ${lk.buf.length<4?'disabled':''}>${m==='set1'?'Continuar':'Guardar'}</button>`}</div>`;
+}
+async function lockDigit(d){
+  if(!lk.mode||lk.mode==='cover'||lk.mode==='forgot'||lk.busy)return;
+  const fixed=lk.mode==='unlock'||lk.mode==='verify';
+  if(lk.buf.length>=(fixed?lockCfg.len:6))return;
+  lk.buf+=d;lk.msg='';lockRender();
+  if(fixed&&lk.buf.length===lockCfg.len)await lockCheck();
+}
+async function lockCheck(){
+  lk.busy=true;
+  try{
+    const now=Date.now();
+    if(lockCfg.until&&now<lockCfg.until){lk.msg='Espera '+Math.ceil((lockCfg.until-now)/1000)+' s e tenta de novo';lk.buf='';return}
+    const h=await pinHash(lk.buf,lockCfg.salt);
+    if(h===lockCfg.hash){lockCfg.fails=0;lockCfg.until=0;lockSave();const cb=lk.cb;lockClose();if(cb)cb();return}
+    lockCfg.fails=(lockCfg.fails||0)+1;
+    if(lockCfg.fails%5===0)lockCfg.until=Date.now()+30000*(lockCfg.fails/5);
+    lockSave();lk.buf='';lk.msg=lockCfg.until&&Date.now()<lockCfg.until?'Demasiadas tentativas: espera '+Math.ceil((lockCfg.until-Date.now())/1000)+' s':'Código errado';
+  }finally{lk.busy=false;if(lk.mode)lockRender()}
+}
+async function lockOk(){
+  if(lk.mode==='set1'){if(lk.buf.length<4)return;lk.first=lk.buf;lk.buf='';lk.mode='set2';lockRender();return}
+  if(lk.mode==='set2'){
+    if(lk.buf!==lk.first){lk.msg='Os códigos não coincidem: tenta de novo';lk.buf='';lk.first='';lk.mode='set1';lockRender();return}
+    const salt=uid()+uid(),hash=await pinHash(lk.buf,salt);
+    lockCfg={salt,hash,len:lk.buf.length,fails:0,until:0};lockSave();lockClose();toast('Código definido');openSettings();
+  }
+}
+function lockWipe(){
+  lockCfg=null;lockSave();sbSess=null;cloud=null;last={};sbSince='';
+  try{localStorage.removeItem(KEY);localStorage.removeItem(SB_KEY)}catch(e){}
+  db=fix({});lockClose();render();
+}
+const pinSupported=()=>!inClaude()&&!!(self.crypto&&crypto.subtle);
+function startSetPin(){if(!pinSupported()){toast('Aqui não é possível definir o código');return}lockShow('set1')}
+document.addEventListener('visibilitychange',()=>{
+  if(!lockCfg)return;
+  if(document.hidden){if(!lk.mode){lk.mode='cover';lk.hiddenAt=Date.now();lockRender()}}
+  else if(lk.mode==='cover'){if(Date.now()-lk.hiddenAt>60000){lk.mode='unlock';lk.buf='';lockRender()}else lockClose()}
+});
+document.addEventListener('keydown',e=>{
+  if(!document.getElementById('lockscreen')||!lk.mode||lk.mode==='cover'||lk.mode==='forgot')return;
+  if(/^\d$/.test(e.key))lockDigit(e.key);
+  else if(e.key==='Backspace'){lk.buf=lk.buf.slice(0,-1);lockRender()}
+  else if(e.key==='Enter')lockOk();
+});
+
+/* ---------- apagar tudo / aviso de privacidade ---------- */
+function openWipe(){
+  modal(`<h2>Apagar todos os dados</h2>
+  <div class="note warn">Apaga todos os clientes e sessões ${cloud?'deste aparelho e da tua conta: os outros aparelhos ficam também sem eles':'deste aparelho'}. Não dá para desfazer.</div>
+  <label>Escreve APAGAR para confirmar</label><input id="wipe-t" autocomplete="off" autocapitalize="characters">
+  <div class="row"><button class="btn danger" id="wipe-go" data-act="dowipe" disabled>Apagar tudo</button><button class="btn sec" data-act="close">Cancelar</button></div>`);
+}
+function doWipe(){
+  db.clients=[];db.sessions=[];db.sent={};
+  save();closeModal();render();toast('Todos os dados foram apagados');
+}
+function privacyText(){
+  const n=db.settings.trainer||'[o teu nome]';
+  return `Aviso de privacidade — ${n}
+
+Para marcar e organizar os nossos treinos, guardo o teu nome, o teu telemóvel (e o email, se o indicares) e os dias e horas das sessões.
+
+Uso estes dados só para combinarmos os treinos e te enviar o horário, por WhatsApp, SMS ou email. Não os partilho com ninguém nem os uso para mais nada.
+
+Ficam guardados de forma protegida, com acesso apenas meu, e apago-os quando deixares de treinar comigo ou quando mo pedires.
+
+Podes pedir-me a qualquer momento para ver, corrigir ou apagar os teus dados, ou para deixares de receber mensagens: basta dizeres-me ou responderes a esta mensagem. Se achares que não tratei bem os teus dados, podes apresentar queixa à CNPD (www.cnpd.pt).
+
+Responsável: ${n} · Contacto: [o teu telemóvel ou email]`;
+}
+function openPrivacy(){
+  modal(`<h2>Aviso de privacidade para clientes</h2>
+  <div class="note">Edita o que estiver entre [ ] e copia para o WhatsApp ou email dos teus clientes, ou imprime. Se guardares os dados fora do teu aparelho (por exemplo na base de dados da sincronização), diz onde.</div>
+  <textarea id="pv-text" style="min-height:300px">${esc(privacyText())}</textarea>
+  <div class="row"><button class="btn" data-act="pvcopy">Copiar texto</button><button class="btn sec" data-act="close">Fechar</button></div>`);
+}
+
 /* ---------- eventos ---------- */
 document.addEventListener('click',e=>{
   const t=e.target.closest('[data-act]');if(!t)return;
@@ -846,6 +967,20 @@ document.addEventListener('click',e=>{
     case 'login':doLogin(false);break;
     case 'signup':doLogin(true);break;
     case 'logout':logout();break;
+    case 'pinset':startSetPin();break;
+    case 'pinchange':lockShow('verify',()=>startSetPin());break;
+    case 'pinremove':lockShow('verify',()=>{lockCfg=null;lockSave();toast('Código removido');openSettings()});break;
+    case 'lkd':lockDigit(v);break;
+    case 'lkdel':lk.buf=lk.buf.slice(0,-1);lockRender();break;
+    case 'lkok':lockOk();break;
+    case 'lkcancel':lockClose();break;
+    case 'lkforgot':lk.mode='forgot';lockRender();break;
+    case 'lkback':lk.mode='unlock';lk.buf='';lockRender();break;
+    case 'lkwipe':lockWipe();break;
+    case 'openwipe':openWipe();break;
+    case 'dowipe':doWipe();break;
+    case 'privacy':openPrivacy();break;
+    case 'pvcopy':{const ta=$('#pv-text');ta.select();(navigator.clipboard?navigator.clipboard.writeText(ta.value):Promise.reject()).then(()=>toast('Texto copiado'),()=>toast('Texto seleccionado: copia-o'));break}
     case 'import':openImport();break;
     case 'readlist':{const tx=$('#list-text').value;if(!tx.trim()){toast('Cola primeiro a lista');break}openImportPreview(listPlan(tx));break}
     case 'imall':case 'imnone':imp.groups.forEach((g,i)=>{$('#im-c'+i).checked=a==='imall'});break;
@@ -865,6 +1000,7 @@ document.addEventListener('click',e=>{
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='lg-pw')doLogin(false)});
 document.addEventListener('input',e=>{
   if(e.target.id==='s-msg')refreshSend(false);
+  else if(e.target.id==='wipe-t')$('#wipe-go').disabled=e.target.value.trim().toUpperCase()!=='APAGAR';
   else if(e.target.id==='im-strip')document.querySelectorAll('[id^=im-n]').forEach(n=>{n.value=cleanTitle(n.dataset.title,e.target.value)||n.dataset.title});
 });
 document.addEventListener('change',e=>{
@@ -877,6 +1013,7 @@ document.addEventListener('change',e=>{
 });
 
 render();
+if(lockCfg&&pinSupported())lockShow('unlock');
 if(sbOn())initSupabase();else initCloud();
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
