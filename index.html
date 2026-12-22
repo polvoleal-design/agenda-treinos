@@ -421,6 +421,10 @@ function sundayBanner(dow=today().getDay()){
   if(!todo.length)return '<div class="card" style="border-color:var(--pri)"><span class="ok">✓ Horários da próxima semana já enviados a todos.</span></div>';
   return `<div class="card" style="background:var(--pri-l);border-color:var(--pri)"><b>É domingo: enviar os horários da próxima semana</b><div class="note" style="color:var(--pri-d)">Faltam ${todo.length} de ${withS.length} alunos.</div><div class="row"><button class="btn" data-act="batch">Enviar a todos</button></div></div>`;
 }
+function sendBar(){
+  if(!db.clients.length||sundayBanner())return '';
+  return '<div class="row" style="margin-top:0"><button class="btn" data-act="batch">Enviar horários da semana</button></div>';
+}
 function sessItem(o){
   const c=client(o.s.clientId);
   return `<button class="sess" data-act="edit" data-id="${o.s.id}" data-date="${o.date}"><b>${o.s.time}</b><span>${esc(c?c.name:'(cliente apagado)')}</span><small>${o.s.dur} min${o.s.repeat?' · ↻':''}</small></button>`;
@@ -430,7 +434,7 @@ function viewWeek(){
   const lbl=s.getMonth()===e.getMonth()
     ?s.getDate()+' – '+e.getDate()+' '+MON[e.getMonth()]+' '+e.getFullYear()
     :s.getDate()+' '+MON[s.getMonth()]+' – '+e.getDate()+' '+MON[e.getMonth()]+' '+e.getFullYear();
-  let h=head()+noClients()+sundayBanner()+`<div class="nav"><button data-act="prev" aria-label="Anterior">‹</button><div class="lbl">${lbl}<button class="tdy" data-act="today">Hoje</button></div><button data-act="next" aria-label="Seguinte">›</button></div>`;
+  let h=head()+noClients()+sundayBanner()+sendBar()+`<div class="nav"><button data-act="prev" aria-label="Anterior">‹</button><div class="lbl">${lbl}<button class="tdy" data-act="today">Hoje</button></div><button data-act="next" aria-label="Seguinte">›</button></div>`;
   h+='<div class="week">';
   for(let i=0;i<7;i++){
     const d=addDays(s,i),k=ymd(d),list=occ.filter(o=>o.date===k);
@@ -443,7 +447,7 @@ function viewMonth(){
   const a=ui.anchor,first=new Date(a.getFullYear(),a.getMonth(),1),gs=startOfWeek(first);
   const weeks=Math.ceil((dayDiff(first,gs)+new Date(a.getFullYear(),a.getMonth()+1,0).getDate())/7);
   const occ=occurrences(gs,addDays(gs,weeks*7-1)),tk=ymd(today());
-  let h=head()+noClients()+sundayBanner()+`<div class="nav"><button data-act="prev" aria-label="Anterior">‹</button><div class="lbl" style="text-transform:capitalize">${MONL[a.getMonth()]} ${a.getFullYear()}<button class="tdy" data-act="today">Hoje</button></div><button data-act="next" aria-label="Seguinte">›</button></div><div class="grid">`;
+  let h=head()+noClients()+sundayBanner()+sendBar()+`<div class="nav"><button data-act="prev" aria-label="Anterior">‹</button><div class="lbl" style="text-transform:capitalize">${MONL[a.getMonth()]} ${a.getFullYear()}<button class="tdy" data-act="today">Hoje</button></div><button data-act="next" aria-label="Seguinte">›</button></div><div class="grid">`;
   ['seg','ter','qua','qui','sex','sáb','dom'].forEach(n=>h+=`<div class="h">${n}</div>`);
   for(let i=0;i<weeks*7;i++){
     const d=addDays(gs,i),k=ymd(d),n=occ.filter(o=>o.date===k).length;
